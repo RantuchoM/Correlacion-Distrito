@@ -142,17 +142,16 @@ window.DEFAULT_REPORT = {
   summaryUnits: ["América", "Viedma", "Carmen de Patagones", "San Antonio Oeste"],
   summaryRows: [],
   summary: {
-    meetingLabels: [
-      "Consejo de rama",
-      "Correlación",
-      "Encuentro breve",
-      "Fundamentos del Evangelio"
-    ],
+    meetingLabels: ["Encuentro breve", "Fundamentos del Evangelio"],
     meetings: {
-      "Consejo de rama": { América: {}, Viedma: {}, "Carmen de Patagones": {}, "San Antonio Oeste": {} },
-      Correlación: { América: {}, Viedma: {}, "Carmen de Patagones": {}, "San Antonio Oeste": {} },
       "Encuentro breve": { América: {}, Viedma: {}, "Carmen de Patagones": {}, "San Antonio Oeste": {} },
       "Fundamentos del Evangelio": { América: {}, Viedma: {}, "Carmen de Patagones": {}, "San Antonio Oeste": {} }
+    },
+    datedMeetings: {
+      "Consejo de rama": { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] },
+      Correlación: { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] },
+      Templo: { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] },
+      "Historia familiar": { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] }
     },
     leaders: {
       América: [],

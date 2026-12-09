@@ -1181,8 +1181,29 @@
       })
       .join("");
 
-    const meetingLabels = state.summary?.meetingLabels || S?.MEETING_LABELS || [];
-    const summaryMeetingRows = meetingLabels
+    const datedLabels = S?.DATED_MEETING_LABELS || ["Consejo de rama", "Correlación"];
+    const weeklyLabels =
+      state.summary?.meetingLabels || S?.WEEKLY_MEETING_LABELS || [];
+    const briefLabels = S?.BRIEF_MEETING_LABELS || ["Templo", "Historia familiar"];
+
+    const summaryDatedRows = datedLabels
+      .map((label) => {
+        const cells = sumUnits
+          .map((u) => {
+            const last = S.lastDatedMeeting(state.summary, label, u);
+            const text = S.formatMeetingDate(last);
+            const cls = S.datedMeetingClass(last);
+            return `<td>
+              <button type="button" class="summary-chip summary-chip--text ${cls}" data-summary-open="dated" data-label="${escapeHtml(label)}" data-unit="${escapeHtml(u)}">${escapeHtml(text)}</button>
+              <span class="only-print">${escapeHtml(text)}</span>
+            </td>`;
+          })
+          .join("");
+        return `<tr><td>${escapeHtml(label)}</td>${cells}</tr>`;
+      })
+      .join("");
+
+    const summaryWeeklyRows = weeklyLabels
       .map((label) => {
         const cells = sumUnits
           .map((u) => {
@@ -1225,7 +1246,25 @@
       return `<tr><td>Misioneros de rama</td>${cells}</tr>`;
     })();
 
-    const summaryRows = summaryMeetingRows + summaryLeaderRow + summaryMissionRow;
+    const summaryRows =
+      summaryDatedRows + summaryWeeklyRows + summaryLeaderRow + summaryMissionRow;
+
+    const briefRows = briefLabels
+      .map((label) => {
+        const cells = sumUnits
+          .map((u) => {
+            const last = S.lastDatedMeeting(state.summary, label, u);
+            const text = S.formatMeetingDate(last);
+            const cls = S.datedMeetingClass(last);
+            return `<td>
+              <button type="button" class="summary-chip summary-chip--text ${cls}" data-summary-open="dated" data-label="${escapeHtml(label)}" data-unit="${escapeHtml(u)}">${escapeHtml(text)}</button>
+              <span class="only-print">${escapeHtml(text)}</span>
+            </td>`;
+          })
+          .join("");
+        return `<tr><td>${escapeHtml(label)}</td>${cells}</tr>`;
+      })
+      .join("");
 
     els.report.innerHTML = `
       <section class="page page--cover">
@@ -1275,7 +1314,7 @@
       <section class="page">
         <div class="page__body">
           <h2 class="page__title">${isRamaMode() ? `Resumen · ${escapeHtml(session.rama)}` : "Resumen del distrito"}</h2>
-          <p class="muted small no-print" style="margin:0 0 0.65rem">Reuniones: últimas 6 semanas (${escapeHtml(String(year))}). Tocá una celda para ver detalle${canEdit() ? " y editar" : " (solo lectura)"}.</p>
+          <p class="muted small no-print" style="margin:0 0 0.65rem">Consejo y correlación: se muestra la última fecha. Encuentro breve y Fundamentos: últimas 6 semanas (${escapeHtml(String(year))}). Tocá una celda para ver detalle${canEdit() ? " y agregar" : " (solo lectura)"}.</p>
           <div class="table-scroll">
             <table class="summary-table">
               <thead>
@@ -1285,6 +1324,24 @@
                 </tr>
               </thead>
               <tbody>${summaryRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="page">
+        <div class="page__body">
+          <h2 class="page__title">Reuniones breves · Templo e Historia Familiar${isRamaMode() ? ` · ${escapeHtml(session.rama)}` : ""}</h2>
+          <p class="muted small no-print" style="margin:0 0 0.65rem">Se muestra la última reunión registrada. Tocá una celda para ver el historial${canEdit() ? " y agregar una fecha" : ""}.</p>
+          <div class="table-scroll">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th>Reunión</th>
+                  ${sumUnits.map((u) => `<th>${escapeHtml(u)}</th>`).join("")}
+                </tr>
+              </thead>
+              <tbody>${briefRows}</tbody>
             </table>
           </div>
         </div>
@@ -1321,7 +1378,10 @@
     const weeks6 = S.lastNSundays(year, 6);
     const editable = canEdit();
 
-    if (kind === "meeting") {
+    if (kind === "dated") {
+      title.textContent = `${label} · ${unit}`;
+      renderDatedMeetingEditor(body, label, unit);
+    } else if (kind === "meeting") {
       title.textContent = `${label} · ${unit}`;
       const map = state.summary.meetings[label]?.[unit] || {};
       body.innerHTML = `
@@ -1358,6 +1418,86 @@
 
     modal.hidden = false;
     document.body.classList.add("modal-open");
+  }
+
+  function renderDatedMeetingEditor(body, label, unit) {
+    const S = window.CorrelacionSummary;
+    if (!S) return;
+    S.ensureSummary(state);
+    if (!state.summary.datedMeetings[label]) state.summary.datedMeetings[label] = {};
+    const dates = S.datedMeetingDates(state.summary, label, unit).slice().reverse();
+    const last = dates[0] || null;
+    const editable = canEdit();
+    const today = new Date().toISOString().slice(0, 10);
+
+    body.innerHTML = `
+      <p class="muted small">
+        En la tabla se muestra la <strong>última</strong> reunión
+        (${escapeHtml(S.formatMeetingDate(last))}).
+        Acá queda el historial completo.
+      </p>
+      <div class="dated-meeting-list">
+        ${
+          dates.length
+            ? dates
+                .map(
+                  (d, i) => `<div class="dated-meeting-row">
+              <span>${escapeHtml(S.formatMeetingDate(d))}</span>
+              <code class="muted">${escapeHtml(d)}</code>
+              ${
+                editable
+                  ? `<button type="button" class="btn btn--ghost btn--tiny" data-remove-date="${escapeHtml(d)}" aria-label="Quitar ${escapeHtml(d)}">Quitar</button>`
+                  : ""
+              }
+            </div>`
+                )
+                .join("")
+            : `<p class="muted">Sin reuniones registradas.</p>`
+        }
+      </div>
+      ${
+        editable
+          ? `<div class="dated-meeting-add">
+              <label class="field">
+                <span>Nueva fecha</span>
+                <input type="date" id="datedMeetingNew" value="${escapeHtml(today)}" />
+              </label>
+              <button type="button" class="btn btn--primary" id="btnAddDatedMeeting">Agregar reunión</button>
+            </div>`
+          : `<p class="hint">Modo solo lectura — usá Editar (PIN) para agregar una.</p>`
+      }`;
+
+    body.querySelector("#btnAddDatedMeeting")?.addEventListener("click", () => {
+      if (!canEdit()) return;
+      const inp = body.querySelector("#datedMeetingNew");
+      const value = String(inp?.value || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        alert("Elegí una fecha válida.");
+        return;
+      }
+      const next = S.normalizeDateList(
+        S.datedMeetingDates(state.summary, label, unit).concat(value)
+      );
+      state.summary.datedMeetings[label][unit] = next;
+      saveState();
+      renderReport();
+      openSummaryDetail("dated", unit, label);
+    });
+
+    body.querySelectorAll("[data-remove-date]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!canEdit()) return;
+        const remove = btn.getAttribute("data-remove-date");
+        state.summary.datedMeetings[label][unit] = S.datedMeetingDates(
+          state.summary,
+          label,
+          unit
+        ).filter((d) => d !== remove);
+        saveState();
+        renderReport();
+        openSummaryDetail("dated", unit, label);
+      });
+    });
   }
 
   function renderPeopleEditor(bucket, unit, { singleActive }) {

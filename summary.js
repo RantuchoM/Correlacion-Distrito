@@ -1,10 +1,21 @@
 (() => {
-  const MEETING_LABELS = [
-    "Consejo de rama",
-    "Correlación",
+  /** Reuniones semanales (tildes por domingo). */
+  const WEEKLY_MEETING_LABELS = [
     "Encuentro breve",
     "Fundamentos del Evangelio",
   ];
+
+  /** Consejo / correlación: lista de fechas personalizadas. */
+  const DATED_MEETING_LABELS = ["Consejo de rama", "Correlación"];
+
+  /** Reuniones breves (apartado inferior). */
+  const BRIEF_MEETING_LABELS = ["Templo", "Historia familiar"];
+
+  /** Todas las etiquetas con fecha libre (consejo + correlación + breves). */
+  const ALL_DATED_MEETING_LABELS = DATED_MEETING_LABELS.concat(BRIEF_MEETING_LABELS);
+
+  /** Compat: lista histórica usada en UI antigua. */
+  const MEETING_LABELS = DATED_MEETING_LABELS.concat(WEEKLY_MEETING_LABELS);
 
   const ACCESS_KEY = "correlacion-distrito-access-v1";
   const SESSION_KEY = "correlacion-distrito-session-v1";
@@ -83,12 +94,22 @@
     return `${d.getDate()} ${months[d.getMonth()]}`;
   }
 
+  function emptyDatedUnitMap(units) {
+    const map = {};
+    for (const u of units || []) map[u] = [];
+    return map;
+  }
+
   function emptySummary(units) {
     const labels = (units || []).map(shortUnit);
     const meetings = {};
-    for (const label of MEETING_LABELS) {
+    for (const label of WEEKLY_MEETING_LABELS) {
       meetings[label] = {};
       for (const u of labels) meetings[label][u] = {};
+    }
+    const datedMeetings = {};
+    for (const label of ALL_DATED_MEETING_LABELS) {
+      datedMeetings[label] = emptyDatedUnitMap(labels);
     }
     const leaders = {};
     const missionaries = {};
@@ -96,7 +117,34 @@
       leaders[u] = [];
       missionaries[u] = [];
     }
-    return { meetingLabels: MEETING_LABELS.slice(), meetings, leaders, missionaries };
+    return {
+      meetingLabels: WEEKLY_MEETING_LABELS.slice(),
+      meetings,
+      datedMeetings,
+      leaders,
+      missionaries,
+    };
+  }
+
+  function normalizeDateList(value) {
+    const raw = Array.isArray(value)
+      ? value
+      : value && typeof value === "object"
+        ? Object.keys(value).filter((k) => value[k])
+        : [];
+    const dates = raw
+      .map((d) => String(d || "").trim().slice(0, 10))
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+    return [...new Set(dates)].sort();
+  }
+
+  function migrateWeekMapToDates(map) {
+    if (!map || typeof map !== "object" || Array.isArray(map)) {
+      return normalizeDateList(map);
+    }
+    return normalizeDateList(
+      Object.keys(map).filter((k) => map[k] && /^\d{4}-\d{2}-\d{2}$/.test(k))
+    );
   }
 
   function ensureSummary(report) {
@@ -104,20 +152,36 @@
     const units = (report.summaryUnits || []).length
       ? report.summaryUnits.map(shortUnit)
       : (report.units || []).map((u) => shortUnit(u.name));
-    report.summaryUnits = units.length ? units : ["América", "Viedma", "Carmen de Patagones", "San Antonio Oeste"];
+    report.summaryUnits = units.length
+      ? units
+      : ["América", "Viedma", "Carmen de Patagones", "San Antonio Oeste"];
 
     if (!report.summary || typeof report.summary !== "object") {
       report.summary = emptySummary(report.summaryUnits);
     }
     const s = report.summary;
-    if (!Array.isArray(s.meetingLabels) || !s.meetingLabels.length) {
-      s.meetingLabels = MEETING_LABELS.slice();
-    }
     if (!s.meetings) s.meetings = {};
+    if (!s.datedMeetings) s.datedMeetings = {};
     if (!s.leaders) s.leaders = {};
     if (!s.missionaries) s.missionaries = {};
 
-    for (const label of s.meetingLabels) {
+    // Migrar consejo/correlación antiguos (mapa de semanas) → fechas.
+    for (const label of DATED_MEETING_LABELS) {
+      if (!s.datedMeetings[label]) s.datedMeetings[label] = {};
+      const oldMap = s.meetings[label];
+      if (oldMap && typeof oldMap === "object") {
+        for (const u of report.summaryUnits) {
+          const key = findUnitKey(oldMap, u);
+          const fromOld = migrateWeekMapToDates(oldMap[u] || oldMap[key]);
+          const existing = normalizeDateList(s.datedMeetings[label][u]);
+          s.datedMeetings[label][u] = normalizeDateList(existing.concat(fromOld));
+        }
+        delete s.meetings[label];
+      }
+    }
+
+    s.meetingLabels = WEEKLY_MEETING_LABELS.slice();
+    for (const label of WEEKLY_MEETING_LABELS) {
       if (!s.meetings[label]) s.meetings[label] = {};
       for (const u of report.summaryUnits) {
         const key = findUnitKey(s.meetings[label], u);
@@ -126,6 +190,16 @@
         }
       }
     }
+
+    for (const label of ALL_DATED_MEETING_LABELS) {
+      if (!s.datedMeetings[label]) s.datedMeetings[label] = {};
+      for (const u of report.summaryUnits) {
+        const key = findUnitKey(s.datedMeetings[label], u);
+        const raw = s.datedMeetings[label][u] ?? s.datedMeetings[label][key] ?? [];
+        s.datedMeetings[label][u] = normalizeDateList(raw);
+      }
+    }
+
     for (const u of report.summaryUnits) {
       if (!s.leaders[u]) s.leaders[u] = s.leaders[findUnitKey(s.leaders, u)] || [];
       if (!s.missionaries[u]) {
@@ -148,6 +222,31 @@
     if (done <= 2) return "att-low";
     if (done <= 4) return "att-mid";
     return "att-high";
+  }
+
+  function datedMeetingDates(summary, label, unit) {
+    return normalizeDateList(summary?.datedMeetings?.[label]?.[unit]);
+  }
+
+  function lastDatedMeeting(summary, label, unit) {
+    const dates = datedMeetingDates(summary, label, unit);
+    return dates.length ? dates[dates.length - 1] : null;
+  }
+
+  function formatMeetingDate(iso) {
+    if (!iso) return "—";
+    return formatSundayLabel(iso);
+  }
+
+  function datedMeetingClass(lastIso, before = new Date()) {
+    if (!lastIso) return "att-0";
+    const last = new Date(lastIso + "T12:00:00");
+    const now = before instanceof Date ? before : new Date(before);
+    const days = Math.floor((now - last) / 86400000);
+    if (days <= 21) return "att-high";
+    if (days <= 45) return "att-mid";
+    if (days <= 75) return "att-low";
+    return "att-0";
   }
 
   function activePeople(list) {
@@ -258,6 +357,10 @@
 
   window.CorrelacionSummary = {
     MEETING_LABELS,
+    WEEKLY_MEETING_LABELS,
+    DATED_MEETING_LABELS,
+    BRIEF_MEETING_LABELS,
+    ALL_DATED_MEETING_LABELS,
     DEFAULT_ACCESS,
     shortUnit,
     normUnit,
@@ -269,6 +372,11 @@
     ensureSummary,
     meetingScore,
     meetingClass,
+    datedMeetingDates,
+    lastDatedMeeting,
+    formatMeetingDate,
+    datedMeetingClass,
+    normalizeDateList,
     activePeople,
     currentLeader,
     personLabel,

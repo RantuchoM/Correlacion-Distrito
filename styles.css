@@ -1076,6 +1076,45 @@ span.att-high {
   border: 1px solid #2b3d49;
 }
 
+.dated-meeting-list {
+  display: grid;
+  gap: 0.4rem;
+  max-height: min(40vh, 280px);
+  overflow: auto;
+}
+
+.dated-meeting-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.55rem;
+  align-items: center;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  background: #132129;
+  border: 1px solid #2b3d49;
+}
+
+.dated-meeting-add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.55rem;
+  align-items: end;
+}
+
+@media (max-width: 520px) {
+  .dated-meeting-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .dated-meeting-row code {
+    grid-column: 1 / -1;
+  }
+
+  .dated-meeting-add {
+    grid-template-columns: 1fr;
+  }
+}
+
 .summary-modal-body {
   display: grid;
   gap: 0.75rem;
