@@ -8,8 +8,8 @@
   /** Consejo / correlación: lista de fechas personalizadas. */
   const DATED_MEETING_LABELS = ["Consejo de rama", "Correlación"];
 
-  /** Reuniones breves (apartado inferior). */
-  const BRIEF_MEETING_LABELS = ["Templo", "Historia familiar"];
+  /** Reunión breve (apartado inferior): una sola. */
+  const BRIEF_MEETING_LABELS = ["Templo e Historia Familiar"];
 
   /** Todas las etiquetas con fecha libre (consejo + correlación + breves). */
   const ALL_DATED_MEETING_LABELS = DATED_MEETING_LABELS.concat(BRIEF_MEETING_LABELS);
@@ -189,6 +189,21 @@
           s.meetings[label][u] = s.meetings[label][key] || {};
         }
       }
+    }
+
+    // Unificar etiquetas viejas "Templo" / "Historia familiar" en una sola.
+    const briefLabel = BRIEF_MEETING_LABELS[0];
+    if (!s.datedMeetings[briefLabel]) s.datedMeetings[briefLabel] = {};
+    for (const legacy of ["Templo", "Historia familiar", "Historia Familiar"]) {
+      const oldMap = s.datedMeetings[legacy];
+      if (!oldMap || typeof oldMap !== "object") continue;
+      for (const u of report.summaryUnits) {
+        const key = findUnitKey(oldMap, u);
+        const fromOld = normalizeDateList(oldMap[u] ?? oldMap[key] ?? []);
+        const existing = normalizeDateList(s.datedMeetings[briefLabel][u]);
+        s.datedMeetings[briefLabel][u] = normalizeDateList(existing.concat(fromOld));
+      }
+      delete s.datedMeetings[legacy];
     }
 
     for (const label of ALL_DATED_MEETING_LABELS) {

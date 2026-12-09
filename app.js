@@ -1184,7 +1184,7 @@
     const datedLabels = S?.DATED_MEETING_LABELS || ["Consejo de rama", "Correlación"];
     const weeklyLabels =
       state.summary?.meetingLabels || S?.WEEKLY_MEETING_LABELS || [];
-    const briefLabels = S?.BRIEF_MEETING_LABELS || ["Templo", "Historia familiar"];
+    const briefLabels = S?.BRIEF_MEETING_LABELS || ["Templo e Historia Familiar"];
 
     const summaryDatedRows = datedLabels
       .map((label) => {
@@ -1331,8 +1331,8 @@
 
       <section class="page">
         <div class="page__body">
-          <h2 class="page__title">Reuniones breves · Templo e Historia Familiar${isRamaMode() ? ` · ${escapeHtml(session.rama)}` : ""}</h2>
-          <p class="muted small no-print" style="margin:0 0 0.65rem">Se muestra la última reunión registrada. Tocá una celda para ver el historial${canEdit() ? " y agregar una fecha" : ""}.</p>
+          <h2 class="page__title">Reunión breve · Templo e Historia Familiar${isRamaMode() ? ` · ${escapeHtml(session.rama)}` : ""}</h2>
+          <p class="muted small no-print" style="margin:0 0 0.65rem">Una sola reunión. Se muestra la última fecha registrada. Tocá la celda para ver el historial${canEdit() ? " y agregar otra" : ""}.</p>
           <div class="table-scroll">
             <table class="summary-table">
               <thead>

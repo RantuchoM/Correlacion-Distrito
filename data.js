@@ -150,8 +150,12 @@ window.DEFAULT_REPORT = {
     datedMeetings: {
       "Consejo de rama": { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] },
       Correlación: { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] },
-      Templo: { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] },
-      "Historia familiar": { América: [], Viedma: [], "Carmen de Patagones": [], "San Antonio Oeste": [] }
+      "Templo e Historia Familiar": {
+        América: [],
+        Viedma: [],
+        "Carmen de Patagones": [],
+        "San Antonio Oeste": []
+      }
     },
     leaders: {
       América: [],
