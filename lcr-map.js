@@ -51,20 +51,59 @@ window.mapLcrExportToReport = function mapLcrExportToReport(payload, options = {
     return s;
   };
 
+  /** LCR a veces deja la etiqueta de columna pegada al valor. */
+  function stripLcrLabel(value, prefixes) {
+    let t = String(value || "").replace(/\s+/g, " ").trim();
+    const list = [...prefixes].sort((a, b) => b.length - a.length);
+    for (const p of list) {
+      if (t === p) return "";
+      if (t.toLowerCase().startsWith(p.toLowerCase())) {
+        t = t.slice(p.length).trim();
+      }
+    }
+    return t;
+  }
+
+  function normalizeConvert(value) {
+    const t = stripLcrLabel(value, [
+      "Es converso",
+      "custom-reports.is.convert",
+      "Is convert",
+    ]);
+    if (/^s[ií]$/i.test(t)) return "Sí";
+    if (/^no$/i.test(t)) return "No";
+    return t;
+  }
+
   base.units = (payload.units || []).map((unit) => {
     const members = (unit.members || [])
       .filter((m) => {
         if (!onlyConverts) return true;
-        return /^s[ií]$/i.test(String(m.isConvert || "").trim());
+        return /^s[ií]$/i.test(normalizeConvert(m.isConvert));
       })
       .map((m) => {
         const age = String(m.age || "").trim();
-        const hasCalling = Boolean(String(m.callings || "").trim());
-        const hasTemple = Boolean(String(m.templeDate || "").trim());
+        const callings = stripLcrLabel(m.callings, ["Llamamientos", "record.callings"]);
+        const templeDate = stripLcrLabel(m.templeDate, [
+          "Fecha de vencimiento de la recomendación para el templo",
+          "custom-reports.temple.recommend.expiration.date",
+        ]);
+        const confirmationDate = stripLcrLabel(
+          m.confirmationDate || m.baptism || "",
+          [
+            "Fecha de la confirmación",
+            "Fecha bautismo",
+            "Fecha de bautismo",
+            "custom-reports.confirmation.date",
+            "record.confirmation.date",
+          ]
+        );
+        const hasCalling = Boolean(callings);
+        const hasTemple = Boolean(templeDate);
 
         return {
           name: m.name,
-          baptism: String(m.confirmationDate || m.baptism || "").trim(),
+          baptism: confirmationDate,
           age,
           sex: sexLabel(m.sex),
           attendance: String(m.attendance || "").trim(),
